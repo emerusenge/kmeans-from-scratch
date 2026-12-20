@@ -1,0 +1,111 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{geometry}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+
+\geometry{margin=2.5cm}
+
+\title{K-Means Clustering from Scratch: Mathematical Formulation \& Results}
+\author{Channelle Emerusenge \\ \small AIMS-Cameroon}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Problem Setup and Objective}
+Let the observed dataset be
+\[
+\mathcal{D}_n := \{ x_i \in \mathbb{R}^p \overset{\text{i.i.d.}}{\sim} p_X(x), \; i = 1, \dots, n \},
+\]
+represented as a data matrix $X \in \mathbb{R}^{n \times p}$. Given a fixed number of clusters $k$, K-Means aims to partition the $n$ observations into $k$ disjoint clusters by minimizing the within-cluster squared Euclidean distance:
+\[
+\left( \{\hat{z}_i\}_{i=1}^n, \{\hat{\mu}_c\}_{c=1}^k \right)
+= \arg\min_{\{z\}, \{\mu\}}
+\left\{
+\sum_{c=1}^{k} \sum_{i=1}^{n} \mathbb{I}(z_i = c) \, \| x_i - \mu_c \|_2^2
+\right\},
+\]
+where $z_i \in \{1, \dots, k\}$ denotes the cluster assignment of observation $x_i$, $\mu_c \in \mathbb{R}^p$ is the centroid of cluster $c$, and $\mathbb{I}(\cdot)$ is the indicator function.
+
+\section{Algorithmic Steps}
+Starting from random initial centroids, the algorithm alternates between cluster assignment and centroid update until convergence.
+
+\begin{algorithm}[H]
+\caption{K-Means Clustering from Scratch}
+\begin{algorithmic}[1]
+\Require Data matrix $X \in \mathbb{R}^{n \times p}$, number of clusters $k$, tolerance $\text{tol} = 10^{-6}$.
+\State \textbf{Initialization:} Set $t \leftarrow 0$. For each $c = 1, \dots, k$, draw
+\[
+\hat{\mu}_c^{(0)} \sim \mathcal{N}_p(0, I_p).
+\]
+\Repeat
+    \State \textbf{Update labels} (for each $i = 1, \dots, n$): assign $x_i$ to its closest centroid:
+    \[
+    \hat{z}_i^{(t+1)} = \arg\min_{c = 1, \dots, k} d\!\left(x_i, \hat{\mu}_c^{(t)}\right)
+    = \arg\min_{c = 1, \dots, k} \left\| x_i - \hat{\mu}_c^{(t)} \right\|_2.
+    \]
+    \State \textbf{Update centroids} (for each $c = 1, \dots, k$): compute the mean of points assigned to cluster $c$:
+    \[
+    \hat{\mu}_c^{(t+1)} = \frac{1}{\hat{n}_c^{(t+1)}} \sum_{i=1}^{n} \mathbb{I}\!\left(\hat{z}_i^{(t+1)} = c\right) x_i,
+    \quad \text{where } \hat{n}_c^{(t+1)} = \sum_{i=1}^{n} \mathbb{I}\!\left(\hat{z}_i^{(t+1)} = c\right).
+    \]
+    \State $t \leftarrow t + 1$.
+\Until{$\max_{c = 1, \dots, k} \left\| \hat{\mu}_c^{(t+1)} - \hat{\mu}_c^{(t)} \right\|_2 \le \text{tol}$.}
+\end{algorithmic}
+\end{algorithm}
+
+\section{Variance Decomposition and Evaluation}
+Let $\bar{x} = \frac{1}{n} \sum_{i=1}^n x_i$ be the global mean of the dataset. The Total Sum of Squares ($\text{TSS}$, also denoted $\text{SST}$) decomposes into the Total Within-Cluster Sum of Squares ($\text{TWCSS}$) and the Between-Cluster Sum of Squares ($\text{BCSS}$):
+\[
+\underbrace{\sum_{i=1}^{n} \| x_i - \bar{x} \|_2^2}_{\text{TSS}}
+=
+\underbrace{\sum_{c=1}^{k} \sum_{i=1}^{n} \mathbb{I}(\hat{z}_i = c) \, \| x_i - \hat{\mu}_c \|_2^2}_{\text{TWCSS}}
++
+\underbrace{\sum_{c=1}^{k} \hat{n}_c \, \| \hat{\mu}_c - \bar{x} \|_2^2}_{\text{BCSS}}.
+\]
+
+To evaluate how well the $k$ clusters explain the variance in the data, we compute the \textbf{Proportion of Variance Explained (PVE)}:
+\[
+\text{PVE} = \frac{\text{BCSS}}{\text{TSS}} = 1 - \frac{\text{TWCSS}}{\text{TSS}}.
+\]
+A $\text{PVE}$ closer to $1$ indicates that the clusters are compact and well separated relative to the total spread of the data.
+
+\section{Experimental Results}
+Running the algorithm on a standardized 2D synthetic dataset ($n = 300$, $k = 3$, $\text{tol} = 10^{-6}$) converged in 18 iterations with the following metrics:
+\begin{itemize}
+    \item $\text{TSS} = 600.0000$
+    \item $\text{TWCSS} = 44.7505$
+    \item $\text{BCSS} = 555.2495$
+    \item $\text{PVE} = 0.9254$ (92.54\% of total variance explained)
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{kmeans_clusters.png}
+    \caption{Final K-Means clustering result ($k=3$) with learned centroids marked as red crosses.}
+    \label{fig:clusters}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.68\textwidth]{variance_decomposition.png}
+    \caption{Decomposition of the Total Sum of Squares ($\text{TSS} = \text{TWCSS} + \text{BCSS}$).}
+    \label{fig:variance}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.68\textwidth]{convergence_curve.png}
+    \caption{Evolution of the Total Within-Cluster Sum of Squares (TWCSS) across iterations.}
+    \label{fig:convergence}
+\end{figure}
+
+\end{document}
